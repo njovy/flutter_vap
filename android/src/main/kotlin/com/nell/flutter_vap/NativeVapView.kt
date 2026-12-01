@@ -73,32 +73,46 @@ internal class NativeVapView(binaryMessenger: BinaryMessenger, context: Context?
     }
 
     override fun dispose() {
+        playReply.finish(HashMap<String, String>().apply {
+            put("status", "failure")
+            put("errorMsg", "view disposed")
+        })
         channel.setMethodCallHandler(null)
 
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        playReply.start(result)
         when (call.method) {
             "playPath" -> {
-                call.argument<String>("path")?.let {
-                    vapView.startPlay(File(it))
+                val path = call.argument<String>("path")
+                if (path == null) {
+                    result.error("bad_args", "path is required", null)
+                    return
                 }
+                playReply.start(result)
+                vapView.startPlay(File(path))
             }
             "setLoop" -> {
                 call.argument<Int>("loop")?.let {
                     vapView.setLoop(it)
                 }
+                result.success(null)
             }
             "playAsset" -> {
-                call.argument<String>("asset")?.let {
-                    vapView.startPlay(mContext.assets, "flutter_assets/$it")
-                    vapView.setLoop(9999)
+                val asset = call.argument<String>("asset")
+                if (asset == null) {
+                    result.error("bad_args", "asset is required", null)
+                    return
                 }
+                playReply.start(result)
+                vapView.startPlay(mContext.assets, "flutter_assets/$asset")
+                vapView.setLoop(9999)
             }
             "stop" -> {
                 vapView.stopPlay()
+                result.success(null)
             }
+            else -> result.notImplemented()
         }
     }
 
