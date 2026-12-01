@@ -28,14 +28,14 @@ internal class NativeVapView(binaryMessenger: BinaryMessenger, context: Context?
 
     private val vapView: AnimView = AnimView(context!!)
     private var channel: MethodChannel
-    private var methodResult: MethodChannel.Result? = null
+    private val playReply = PlayReply()
 
     init {
         vapView.setScaleType(ScaleType.FIT_CENTER)
         vapView.setAnimListener(object : IAnimListener {
             override fun onFailed(errorType: Int, errorMsg: String?) {
                 GlobalScope.launch(Dispatchers.Main) {
-                    methodResult?.success(HashMap<String, String>().apply {
+                    playReply.finish(HashMap<String, String>().apply {
                         put("status", "failure")
                         put("errorMsg", errorMsg ?: "unknown error")
                     })
@@ -47,7 +47,7 @@ internal class NativeVapView(binaryMessenger: BinaryMessenger, context: Context?
 
                 GlobalScope.launch(Dispatchers.Main) {
                     Log.d("VAP", "onVideoComplete: ")
-                    methodResult?.success(HashMap<String, String>().apply {
+                    playReply.finish(HashMap<String, String>().apply {
                         put("status", "complete")
                     })
                 }
@@ -78,7 +78,7 @@ internal class NativeVapView(binaryMessenger: BinaryMessenger, context: Context?
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        methodResult = result
+        playReply.start(result)
         when (call.method) {
             "playPath" -> {
                 call.argument<String>("path")?.let {
