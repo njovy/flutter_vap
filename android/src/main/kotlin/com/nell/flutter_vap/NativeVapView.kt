@@ -28,14 +28,14 @@ internal class NativeVapView(binaryMessenger: BinaryMessenger, context: Context?
 
     private val vapView: AnimView = AnimView(context!!)
     private var channel: MethodChannel
-    private var methodResult: MethodChannel.Result? = null
+    private val playReply = PlayReply()
 
     init {
         vapView.setScaleType(ScaleType.FIT_CENTER)
         vapView.setAnimListener(object : IAnimListener {
             override fun onFailed(errorType: Int, errorMsg: String?) {
                 GlobalScope.launch(Dispatchers.Main) {
-                    methodResult?.success(HashMap<String, String>().apply {
+                    playReply.finish(HashMap<String, String>().apply {
                         put("status", "failure")
                         put("errorMsg", errorMsg ?: "unknown error")
                     })
@@ -47,7 +47,7 @@ internal class NativeVapView(binaryMessenger: BinaryMessenger, context: Context?
 
                 GlobalScope.launch(Dispatchers.Main) {
                     Log.d("VAP", "onVideoComplete: ")
-                    methodResult?.success(HashMap<String, String>().apply {
+                    playReply.finish(HashMap<String, String>().apply {
                         put("status", "complete")
                     })
                 }
@@ -73,32 +73,46 @@ internal class NativeVapView(binaryMessenger: BinaryMessenger, context: Context?
     }
 
     override fun dispose() {
+        playReply.finish(HashMap<String, String>().apply {
+            put("status", "failure")
+            put("errorMsg", "view disposed")
+        })
         channel.setMethodCallHandler(null)
 
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        methodResult = result
         when (call.method) {
             "playPath" -> {
-                call.argument<String>("path")?.let {
-                    vapView.startPlay(File(it))
+                val path = call.argument<String>("path")
+                if (path == null) {
+                    result.error("bad_args", "path is required", null)
+                    return
                 }
+                playReply.start(result)
+                vapView.startPlay(File(path))
             }
             "setLoop" -> {
                 call.argument<Int>("loop")?.let {
                     vapView.setLoop(it)
                 }
+                result.success(null)
             }
             "playAsset" -> {
-                call.argument<String>("asset")?.let {
-                    vapView.startPlay(mContext.assets, "flutter_assets/$it")
-                    vapView.setLoop(9999)
+                val asset = call.argument<String>("asset")
+                if (asset == null) {
+                    result.error("bad_args", "asset is required", null)
+                    return
                 }
+                playReply.start(result)
+                vapView.startPlay(mContext.assets, "flutter_assets/$asset")
+                vapView.setLoop(9999)
             }
             "stop" -> {
                 vapView.stopPlay()
+                result.success(null)
             }
+            else -> result.notImplemented()
         }
     }
 
